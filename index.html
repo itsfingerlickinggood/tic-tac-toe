@@ -1,0 +1,497 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#f4f0e8">
+  <meta name="description" content="A thoughtful little game of tic-tac-toe against Claude.">
+  <title>Three in a Row</title>
+  <style>
+    :root {
+      --canvas: #f4f0e8;
+      --paper: #faf9f6;
+      --ink: #292722;
+      --muted: #77736b;
+      --line: #d9d2c5;
+      --soft-line: #e8e2d8;
+      --terracotta: #c15f3c;
+      --terracotta-deep: #9e452b;
+      --clay-wash: #f2dfd5;
+      --sage: #78836a;
+      --shadow: 0 24px 60px rgba(55, 44, 31, 0.10);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 15% 10%, rgba(193, 95, 60, 0.08), transparent 26rem),
+        radial-gradient(circle at 85% 90%, rgba(120, 131, 106, 0.09), transparent 28rem),
+        var(--canvas);
+      font-family: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    button { font: inherit; }
+
+    .shell {
+      width: min(100%, 460px);
+      animation: arrive 500ms ease-out both;
+    }
+
+    .eyebrow {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      margin: 0 0 14px;
+      color: var(--terracotta-deep);
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+    }
+
+    .eyebrow::before {
+      content: "";
+      width: 20px;
+      height: 2px;
+      background: var(--terracotta);
+      border-radius: 99px;
+    }
+
+    h1 {
+      margin: 0;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: clamp(2.25rem, 10vw, 3.6rem);
+      font-weight: 500;
+      letter-spacing: -0.045em;
+      line-height: 0.96;
+    }
+
+    .intro {
+      margin: 16px 0 28px;
+      color: var(--muted);
+      font-size: 0.98rem;
+      line-height: 1.6;
+    }
+
+    .card {
+      padding: clamp(20px, 5vw, 28px);
+      background: color-mix(in srgb, var(--paper) 94%, transparent);
+      border: 1px solid rgba(93, 78, 57, 0.12);
+      border-radius: 24px;
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(12px);
+    }
+
+    .scorebar {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 22px;
+    }
+
+    .player {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .player:last-child { justify-content: flex-end; }
+
+    .mark {
+      flex: 0 0 auto;
+      width: 34px;
+      height: 34px;
+      display: grid;
+      place-items: center;
+      border-radius: 10px;
+      background: var(--clay-wash);
+      color: var(--terracotta-deep);
+      font-family: Georgia, serif;
+      font-size: 1.15rem;
+      font-weight: 700;
+    }
+
+    .player:last-child .mark {
+      background: #e3e7dc;
+      color: #566148;
+    }
+
+    .player-copy { min-width: 0; }
+    .player-name { font-size: 0.83rem; font-weight: 700; }
+    .player-sub { margin-top: 2px; color: var(--muted); font-size: 0.68rem; }
+
+    .score {
+      min-width: 24px;
+      font-family: Georgia, serif;
+      font-size: 1.65rem;
+      line-height: 1;
+      text-align: center;
+    }
+
+    .divider {
+      width: 1px;
+      height: 24px;
+      background: var(--line);
+    }
+
+    .status-wrap {
+      min-height: 48px;
+      margin-bottom: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .status {
+      margin: 0;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 1.05rem;
+      line-height: 1.35;
+    }
+
+    .thinking {
+      display: inline-flex;
+      gap: 4px;
+      margin-left: 4px;
+      vertical-align: middle;
+    }
+
+    .thinking i {
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+      background: var(--terracotta);
+      animation: pulse 900ms infinite ease-in-out;
+    }
+
+    .thinking i:nth-child(2) { animation-delay: 150ms; }
+    .thinking i:nth-child(3) { animation-delay: 300ms; }
+
+    .turn-pill {
+      flex: 0 0 auto;
+      padding: 7px 10px;
+      border: 1px solid var(--soft-line);
+      border-radius: 999px;
+      color: var(--muted);
+      background: #fffdfa;
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+    }
+
+    .board {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      aspect-ratio: 1;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: var(--line);
+      gap: 1px;
+    }
+
+    .cell {
+      position: relative;
+      display: grid;
+      place-items: center;
+      border: 0;
+      background: var(--paper);
+      color: var(--terracotta);
+      cursor: pointer;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: clamp(2.5rem, 14vw, 4.2rem);
+      line-height: 1;
+      transition: background 150ms ease, transform 150ms ease;
+    }
+
+    .cell:hover:not(:disabled) { background: #fff; }
+    .cell:active:not(:disabled) { transform: scale(0.97); }
+    .cell:focus-visible { z-index: 2; outline: 3px solid rgba(193, 95, 60, 0.38); outline-offset: -4px; }
+    .cell:disabled { cursor: default; }
+    .cell.o { color: var(--sage); }
+    .cell.filled span { animation: mark-in 260ms cubic-bezier(.2,.8,.3,1.25) both; }
+    .cell.winner { background: #f4eadf; }
+    .cell.winner::after {
+      content: "";
+      position: absolute;
+      inset: 11%;
+      border: 1px solid rgba(193, 95, 60, 0.35);
+      border-radius: 14px;
+      animation: win-in 360ms ease-out both;
+    }
+
+    .actions {
+      display: flex;
+      gap: 10px;
+      margin-top: 18px;
+    }
+
+    .action {
+      flex: 1;
+      min-height: 44px;
+      padding: 0 16px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      color: var(--ink);
+      background: transparent;
+      cursor: pointer;
+      font-size: 0.8rem;
+      font-weight: 700;
+      transition: border-color 150ms ease, background 150ms ease, transform 150ms ease;
+    }
+
+    .action:hover { border-color: #b9aea0; background: #fff; }
+    .action:active { transform: translateY(1px); }
+    .action.primary { border-color: var(--ink); color: var(--paper); background: var(--ink); }
+    .action.primary:hover { background: #3c3932; }
+
+    footer {
+      margin-top: 18px;
+      color: #89847c;
+      font-size: 0.68rem;
+      line-height: 1.5;
+      text-align: center;
+    }
+
+    @keyframes arrive { from { opacity: 0; transform: translateY(12px); } }
+    @keyframes mark-in { from { opacity: 0; transform: scale(0.55) rotate(-8deg); } }
+    @keyframes win-in { from { opacity: 0; transform: scale(0.8); } }
+    @keyframes pulse { 0%, 80%, 100% { opacity: .25; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
+
+    @media (max-width: 390px) {
+      body { padding: 16px; }
+      .card { padding: 18px; border-radius: 20px; }
+      .player-sub { display: none; }
+      .scorebar { gap: 8px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <p class="eyebrow">A small thinking game</p>
+    <h1>Three in a row.</h1>
+    <p class="intro">Take your time. You’re the terracotta <strong>X</strong>; Claude plays the sage <strong>O</strong>.</p>
+
+    <section class="card" aria-label="Tic-tac-toe game">
+      <div class="scorebar" aria-label="Score">
+        <div class="player">
+          <span class="mark" aria-hidden="true">X</span>
+          <div class="player-copy">
+            <div class="player-name">You</div>
+            <div class="player-sub">Terracotta</div>
+          </div>
+          <span class="score" id="human-score">0</span>
+        </div>
+        <span class="divider" aria-hidden="true"></span>
+        <div class="player">
+          <span class="score" id="ai-score">0</span>
+          <div class="player-copy">
+            <div class="player-name">Claude</div>
+            <div class="player-sub">Sage</div>
+          </div>
+          <span class="mark" aria-hidden="true">O</span>
+        </div>
+      </div>
+
+      <div class="status-wrap" aria-live="polite">
+        <p class="status" id="status">Your move — choose a square.</p>
+        <span class="turn-pill" id="turn-pill">YOUR TURN</span>
+      </div>
+
+      <div class="board" id="board" role="grid" aria-label="Tic-tac-toe board">
+        <button class="cell" role="gridcell" data-index="0" aria-label="Top left, empty"></button>
+        <button class="cell" role="gridcell" data-index="1" aria-label="Top center, empty"></button>
+        <button class="cell" role="gridcell" data-index="2" aria-label="Top right, empty"></button>
+        <button class="cell" role="gridcell" data-index="3" aria-label="Middle left, empty"></button>
+        <button class="cell" role="gridcell" data-index="4" aria-label="Center, empty"></button>
+        <button class="cell" role="gridcell" data-index="5" aria-label="Middle right, empty"></button>
+        <button class="cell" role="gridcell" data-index="6" aria-label="Bottom left, empty"></button>
+        <button class="cell" role="gridcell" data-index="7" aria-label="Bottom center, empty"></button>
+        <button class="cell" role="gridcell" data-index="8" aria-label="Bottom right, empty"></button>
+      </div>
+
+      <div class="actions">
+        <button class="action primary" id="new-round">New round</button>
+        <button class="action" id="reset-score">Reset score</button>
+      </div>
+    </section>
+
+    <footer>Built as one thoughtful HTML file · No libraries, no tracking</footer>
+  </main>
+
+  <script>
+    const cells = [...document.querySelectorAll('.cell')];
+    const statusText = document.getElementById('status');
+    const turnPill = document.getElementById('turn-pill');
+    const humanScoreEl = document.getElementById('human-score');
+    const aiScoreEl = document.getElementById('ai-score');
+    const positions = ['Top left', 'Top center', 'Top right', 'Middle left', 'Center', 'Middle right', 'Bottom left', 'Bottom center', 'Bottom right'];
+    const wins = [[0,1,2], [3,4,5], [6,7,8], [0,3,6], [1,4,7], [2,5,8], [0,4,8], [2,4,6]];
+
+    let board = Array(9).fill('');
+    let active = true;
+    let aiThinking = false;
+    let scores = { human: 0, ai: 0 };
+    let aiTimer;
+
+    function getResult(state) {
+      for (const line of wins) {
+        const [a, b, c] = line;
+        if (state[a] && state[a] === state[b] && state[a] === state[c]) return { winner: state[a], line };
+      }
+      return state.every(Boolean) ? { winner: 'draw', line: [] } : null;
+    }
+
+    function setMessage(message, turn, thinking = false) {
+      statusText.innerHTML = thinking
+        ? `${message}<span class="thinking" aria-label="thinking"><i></i><i></i><i></i></span>`
+        : message;
+      turnPill.textContent = turn;
+    }
+
+    function paintCell(index, mark) {
+      const cell = cells[index];
+      cell.innerHTML = `<span aria-hidden="true">${mark}</span>`;
+      cell.classList.add('filled', mark.toLowerCase());
+      cell.setAttribute('aria-label', `${positions[index]}, ${mark}`);
+      cell.disabled = true;
+    }
+
+    function finish(result) {
+      active = false;
+      aiThinking = false;
+      cells.forEach(cell => cell.disabled = true);
+      result.line.forEach(index => cells[index].classList.add('winner'));
+
+      if (result.winner === 'X') {
+        scores.human++;
+        humanScoreEl.textContent = scores.human;
+        setMessage('Nicely seen. You found the line.', 'YOU WON');
+      } else if (result.winner === 'O') {
+        scores.ai++;
+        aiScoreEl.textContent = scores.ai;
+        setMessage('A quiet little victory for Claude.', 'CLAUDE WON');
+      } else {
+        setMessage('Balanced to the end — a draw.', 'DRAW');
+      }
+    }
+
+    function minimax(state, maximizing, depth = 0) {
+      const result = getResult(state);
+      if (result) {
+        if (result.winner === 'O') return 10 - depth;
+        if (result.winner === 'X') return depth - 10;
+        return 0;
+      }
+
+      const available = state.map((value, index) => value ? -1 : index).filter(index => index >= 0);
+      if (maximizing) {
+        let best = -Infinity;
+        for (const index of available) {
+          state[index] = 'O';
+          best = Math.max(best, minimax(state, false, depth + 1));
+          state[index] = '';
+        }
+        return best;
+      }
+
+      let best = Infinity;
+      for (const index of available) {
+        state[index] = 'X';
+        best = Math.min(best, minimax(state, true, depth + 1));
+        state[index] = '';
+      }
+      return best;
+    }
+
+    function chooseMove() {
+      const available = board.map((value, index) => value ? -1 : index).filter(index => index >= 0);
+      let bestScore = -Infinity;
+      let bestMoves = [];
+
+      for (const index of available) {
+        board[index] = 'O';
+        const score = minimax(board, false);
+        board[index] = '';
+        if (score > bestScore) {
+          bestScore = score;
+          bestMoves = [index];
+        } else if (score === bestScore) {
+          bestMoves.push(index);
+        }
+      }
+      return bestMoves[Math.floor(Math.random() * bestMoves.length)];
+    }
+
+    function aiMove() {
+      if (!active) return;
+      const index = chooseMove();
+      board[index] = 'O';
+      paintCell(index, 'O');
+      aiThinking = false;
+
+      const result = getResult(board);
+      if (result) finish(result);
+      else {
+        cells.forEach((cell, i) => cell.disabled = Boolean(board[i]));
+        setMessage('Your move — what do you notice?', 'YOUR TURN');
+      }
+    }
+
+    function play(index) {
+      if (!active || aiThinking || board[index]) return;
+      board[index] = 'X';
+      paintCell(index, 'X');
+
+      const result = getResult(board);
+      if (result) {
+        finish(result);
+        return;
+      }
+
+      aiThinking = true;
+      cells.forEach(cell => cell.disabled = true);
+      setMessage('Claude is considering the board', 'CLAUDE', true);
+      aiTimer = setTimeout(aiMove, 520);
+    }
+
+    function newRound() {
+      clearTimeout(aiTimer);
+      board = Array(9).fill('');
+      active = true;
+      aiThinking = false;
+      cells.forEach((cell, index) => {
+        cell.innerHTML = '';
+        cell.className = 'cell';
+        cell.disabled = false;
+        cell.setAttribute('aria-label', `${positions[index]}, empty`);
+      });
+      setMessage('Your move — choose a square.', 'YOUR TURN');
+      cells[0].focus();
+    }
+
+    cells.forEach((cell, index) => cell.addEventListener('click', () => play(index)));
+    document.getElementById('new-round').addEventListener('click', newRound);
+    document.getElementById('reset-score').addEventListener('click', () => {
+      scores = { human: 0, ai: 0 };
+      humanScoreEl.textContent = '0';
+      aiScoreEl.textContent = '0';
+      newRound();
+    });
+  </script>
+</body>
+</html>
